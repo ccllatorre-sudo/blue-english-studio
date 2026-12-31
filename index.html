@@ -691,7 +691,11 @@
         window.speechSynthesis.speak(u);
       });
     }
-    // Tutor pedagógico local de respaldo (rotativo y natural, sin repetir ni quedarse sin enseñar)
+
+    // Bandera para evitar bloqueos repetidos si la API Key actual no responde
+    let apiTemporarilyDisabled = false;
+
+    // Tutor pedagógico local de respaldo (rotativo, conversacional y sin duplicados)
     let localLessonIndex = 0;
     function buildLocalTeachingFallback(userText) {
       const q = (userText || '').toLowerCase();
@@ -743,8 +747,26 @@
         state.audience === 'ninos' ? "¡Repítelo conmigo con fuerza!" :
         "¿Te animas a decirlo en voz alta?";
 
-      return `¡Vamos! Practica esta frase: '${topic.en}' (${topic.ph}) = ${topic.es} ${closing}`;
+      return `¡Excelente! Practiquemos esta frase: '${topic.en}' (${topic.ph}) = ${topic.es} ${closing}`;
     }
+
+    async function speakWithBlue(rawText, { slow = false, forceEnglish = false } = {}) {
+      const clean = cleanSpeech(rawText);
+      if (!clean || state.muted) return;
+
+      const voiceName = state.audience === 'adulto' ? 'Sulafat' : 'Puck';
+      const cacheKey = `${voiceName}_${forceEnglish ? 'en' : 'es'}_${clean}`;
+
+      if (state.ttsCache.has(cacheKey)) {
+        await playBuffer(state.ttsCache.get(cacheKey), slow ? 0.78 : 1.0);
+        return;
+      }
+
+      // Si la API Key falló previamente, ir directo a voz local para evitar pausas o trabas
+      if (apiTemporarilyDisabled) {
+        await speakFallback(clean, { slow, forceEnglish });
+        return;
+      }
 
       const buf = await fetchTTSBuffer(clean, { voiceName, forceEnglish, timeoutMs: 1850 });
       if (buf) {
@@ -869,49 +891,10 @@ REGLAS PEDAGÓGICAS Y DE FLUIDEZ:
       return out;
     }
 
-    // Tutor pedagógico local de respaldo (evita silencios o respuestas vacías si la API falla)
-    function buildLocalTeachingFallback(userText) {
-      const q = (userText || '').toLowerCase();
-      const topic =
-        /caf[eé]|coffee|pedir|ordenar/.test(q) ? {
-          en: "I would like a coffee, please.",
-          ph: "Ai wud laik a kó-fi, plis",
-          es: "Quisiera un café, por favor"
-        } : /viaj|travel|hotel|aeropuerto/.test(q) ? {
-          en: "Where is the train station?",
-          ph: "Wer is da trein stéi-shon",
-          es: "¿Dónde está la estación de tren?"
-        } : /familia|family|hijo|mam[aá]|pap[aá]/.test(q) ? {
-          en: "This is my family.",
-          ph: "Dis is mai fá-mi-li",
-          es: "Esta es mi familia"
-        } : /trabajo|job|entrevista|work/.test(q) ? {
-          en: "I enjoy working in a team.",
-          ph: "Ai en-yói wér-king in a tim",
-          es: "Disfruto trabajar en equipo"
-        } : state.level === 'avanzado' ? {
-          en: "Could you walk me through that idea?",
-          ph: "Kud yu wok mi zru dat ai-día",
-          es: "¿Podrías explicarme esa idea paso a paso?"
-        } : state.level === 'intermedio' ? {
-          en: "I am practicing English every day.",
-          ph: "Ai am prák-ti-sing Íng-lish év-ri dei",
-          es: "Estoy practicando inglés todos los días"
-        } : {
-          en: "Nice to meet you today!",
-          ph: "Nais tu mit yu tu-déi",
-          es: "¡Qué gusto conocerte hoy!"
-        };
-
-      const closing =
-        state.audience === 'adulto' ? "¿Lo repetimos con calma?" :
-        state.audience === 'ninos' ? "¡Repítelo conmigo con fuerza!" :
-        "¿Te animas a decirlo en voz alta?";
-
-      return `¡Vamos! Enseña esta frase: '${topic.en}' (${topic.ph}) = ${topic.es}. ${closing}`;
-    }
-
     async function askGemini(contents) {
+      if (apiTemporarilyDisabled) {
+        throw Object.assign(new Error('Local mode'), { status: 401 });
+      }
       const res = await fetchWithBackoff(buildGeminiUrl(TEXT_MODEL), {
         method: 'POST',
         headers: buildAuthHeaders(),
@@ -1158,7 +1141,8 @@ REGLAS PEDAGÓGICAS Y DE FLUIDEZ:
         updateStatusUI();
 
         if (err && (err.status === 400 || err.status === 401 || err.status === 403)) {
-          showToast('Modo clase local activo: revisa tu API Key AIzaSy... en 🔑 para IA en vivo.', 'amber');
+          apiTemporarilyDisabled = true;
+          showToast('Modo clase local activo: pega tu API Key AIzaSy... en 🔑 para IA en vivo.', 'amber');
         } else {
           showToast('Conexión lenta: Blue continuó la clase en modo local.', 'info');
         }
@@ -1201,42 +1185,8 @@ REGLAS PEDAGÓGICAS Y DE FLUIDEZ:
 
         state.isThinking = false;
         updateStatusUI();
-        showToast('No se pudo analizar el audio en la nube; Blue te dejó una frase para practicar.', 'amber');
+        showToast('Blue te dejó una frase para practicar en modo local.', 'amber');
         await speakWithBlue(fallbackReply);
-      }
-    }
-
-    async function handleAudioTurn(base64Audio, mimeType) {
-      if (state.isThinking) return;
-      state.isThinking = true;
-      updateStatusUI();
-      addHistoryBubble('user', '🎙️ (Mensaje de voz)');
-
-      try {
-        const contents = [
-          ...buildContents(),
-          {
-            role: 'user',
-            parts: [
-              { text: "Escucha el audio del estudiante y respóndele de forma súper jovial y natural." },
-              { inlineData: { mimeType, data: base64Audio } }
-            ]
-          }
-        ];
-        const reply = await askGemini(contents);
-        state.chatHistory.push({ role: 'user', text: '(Audio del estudiante)' });
-        state.chatHistory.push({ role: 'blue', text: reply });
-        addHistoryBubble('blue', reply);
-        setSubtitle(reply);
-        addProgress(15, 1);
-
-        state.isThinking = false;
-        updateStatusUI();
-        await speakWithBlue(reply);
-      } catch (err) {
-        state.isThinking = false;
-        updateStatusUI();
-        showToast('No se pudo procesar el audio. Revisa tu conexión o API Key.', 'amber');
       }
     }
 
@@ -2016,12 +1966,14 @@ REGLAS PEDAGÓGICAS Y DE FLUIDEZ:
     });
     document.getElementById('btn-save-apikey').addEventListener('click', () => {
       try { localStorage.setItem('blue_gemini_api_key', apiInput.value.trim()); } catch (e) {}
+      apiTemporarilyDisabled = false;
       apiModal.classList.add('hidden');
       apiModal.classList.remove('flex');
-      showToast('API Key guardada.', 'emerald');
+      showToast('API Key guardada. IA en vivo reactivada.', 'emerald');
     });
     document.getElementById('btn-clear-apikey').addEventListener('click', () => {
       try { localStorage.removeItem('blue_gemini_api_key'); } catch (e) {}
+      apiTemporarilyDisabled = false;
       apiInput.value = '';
       apiModal.classList.add('hidden');
       apiModal.classList.remove('flex');
