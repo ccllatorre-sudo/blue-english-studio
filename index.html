@@ -656,6 +656,18 @@
       return new Promise((resolve) => {
         if (!('speechSynthesis' in window) || state.muted) { resolve(); return; }
         window.speechSynthesis.cancel();
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(safetyTimer);
+          state.isSpeaking = false;
+          updateStatusUI();
+          resolve();
+        };
+        // Temporizador de seguridad para que nunca se quede trabado en "Blue está hablando..."
+        const safetyTimer = setTimeout(finish, Math.min(10000, Math.max(2500, cleanText.length * 85)));
+
         const u = new SpeechSynthesisUtterance(cleanText);
         u.lang = forceEnglish ? 'en-US' : 'es-MX';
 
@@ -674,24 +686,65 @@
         u.pitch = state.audience === 'ninos' ? 1.14 : 1.06;
 
         u.onstart = () => { state.isSpeaking = true; updateStatusUI(); };
-        u.onend = () => { state.isSpeaking = false; updateStatusUI(); resolve(); };
-        u.onerror = () => { state.isSpeaking = false; updateStatusUI(); resolve(); };
+        u.onend = finish;
+        u.onerror = finish;
         window.speechSynthesis.speak(u);
       });
     }
+    // Tutor pedagógico local de respaldo (rotativo y natural, sin repetir ni quedarse sin enseñar)
+    let localLessonIndex = 0;
+    function buildLocalTeachingFallback(userText) {
+      const q = (userText || '').toLowerCase();
+      const rotatingByLevel = {
+        basico: [
+          { en: "Nice to meet you today!", ph: "Nais tu mit yu tu-déi", es: "¡Qué gusto conocerte hoy!" },
+          { en: "How are you doing?", ph: "Jau ar yu dú-ing", es: "¿Cómo estás?" },
+          { en: "My name is Carlos.", ph: "Mai neim is Carlos", es: "Mi nombre es Carlos." },
+          { en: "Thank you very much!", ph: "Zenk yu vé-ri mach", es: "¡Muchas gracias!" }
+        ],
+        intermedio: [
+          { en: "I am practicing English every day.", ph: "Ai am prák-ti-sing Íng-lish év-ri dei", es: "Estoy practicando inglés todos los días." },
+          { en: "Could you repeat that slowly, please?", ph: "Kud yu ri-pít dat slóu-li, plis", es: "¿Podrías repetir eso despacio, por favor?" },
+          { en: "I would love to learn more.", ph: "Ai wud lov tu lern mor", es: "Me encantaría aprender más." }
+        ],
+        avanzado: [
+          { en: "Could you walk me through that idea?", ph: "Kud yu wok mi zru dat ai-día", es: "¿Podrías explicarme esa idea paso a paso?" },
+          { en: "That sounds like a solid approach.", ph: "Dat saunds laik a só-lid a-próuch", es: "Eso suena como un enfoque sólido." },
+          { en: "I really appreciate your feedback.", ph: "Ai rí-li a-prí-shi-eit yur fíd-bak", es: "Aprecio mucho tus comentarios." }
+        ]
+      };
 
-    async function speakWithBlue(rawText, { slow = false, forceEnglish = false } = {}) {
-      const clean = cleanSpeech(rawText);
-      if (!clean || state.muted) return;
+      const topic =
+        /caf[eé]|coffee|pedir|ordenar/.test(q) ? {
+          en: "I would like a coffee, please.",
+          ph: "Ai wud laik a kó-fi, plis",
+          es: "Quisiera un café, por favor."
+        } : /viaj|travel|hotel|aeropuerto/.test(q) ? {
+          en: "Where is the train station?",
+          ph: "Wer is da trein stéi-shon",
+          es: "¿Dónde está la estación de tren?"
+        } : /familia|family|hijo|mam[aá]|pap[aá]/.test(q) ? {
+          en: "This is my family.",
+          ph: "Dis is mai fá-mi-li",
+          es: "Esta es mi familia."
+        } : /trabajo|job|entrevista|work/.test(q) ? {
+          en: "I enjoy working in a team.",
+          ph: "Ai en-yói wér-king in a tim",
+          es: "Disfruto trabajar en equipo."
+        } : (() => {
+          const list = rotatingByLevel[state.level] || rotatingByLevel.basico;
+          const item = list[localLessonIndex % list.length];
+          localLessonIndex++;
+          return item;
+        })();
 
-      unlockAudio();
-      const voiceName = state.audience === 'adulto' ? 'Sulafat' : 'Puck';
-      const cacheKey = `${voiceName}_${forceEnglish ? 'en' : 'es'}_${clean}`;
+      const closing =
+        state.audience === 'adulto' ? "¿Lo repetimos con calma?" :
+        state.audience === 'ninos' ? "¡Repítelo conmigo con fuerza!" :
+        "¿Te animas a decirlo en voz alta?";
 
-      if (state.ttsCache.has(cacheKey)) {
-        await playBuffer(state.ttsCache.get(cacheKey), slow ? 0.78 : 1.0);
-        return;
-      }
+      return `¡Vamos! Practica esta frase: '${topic.en}' (${topic.ph}) = ${topic.es} ${closing}`;
+    }
 
       const buf = await fetchTTSBuffer(clean, { voiceName, forceEnglish, timeoutMs: 1850 });
       if (buf) {
