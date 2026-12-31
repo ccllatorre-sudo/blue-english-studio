@@ -1,0 +1,2004 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Blue English Studio — Ing. César Cárdenas</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js para el loro azul y la biblioteca en 3D -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <!-- Google Fonts: Nunito & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Nunito', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --font-scale: 1;
+    }
+
+    html {
+      font-size: calc(16px * var(--font-scale));
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background: #1a100a;
+      color: #ffffff;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Zonas seguras para iPhone, iPad y tablets modernas */
+    .safe-shell {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Nunito', sans-serif;
+    }
+
+    /* Escenario 3D a pantalla completa estilo iPad / videollamada */
+    #stage-3d {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 42%, #7c4a24 0%, #3d2110 55%, #160c07 100%);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #stage-3d:active {
+      cursor: grabbing;
+    }
+
+    #stage-3d canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Efecto cristal oscuro/cálido flotante */
+    .glass-dark {
+      background: rgba(18, 14, 18, 0.56);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .glass-light {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    /* Subtítulos estilo video interactivo (como en el iPad) */
+    .subtitle-stroke {
+      text-shadow:
+        0 2px 10px rgba(0, 0, 0, 0.85),
+        0 0 2px rgba(0, 0, 0, 0.95);
+    }
+
+    /* Pulso del botón de micrófono activo */
+    @keyframes mic-glow {
+      0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
+      70% { box-shadow: 0 0 0 22px rgba(244, 63, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+    }
+
+    .mic-active {
+      animation: mic-glow 1.3s infinite;
+    }
+
+    /* Scrollbar discreto */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 9999px;
+    }
+
+    .btn-press {
+      transition: transform 0.15s ease, background-color 0.2s ease, opacity 0.2s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.95);
+    }
+
+    /* Ajuste compacto para celulares y tablets en orientación horizontal */
+    @media (max-height: 620px) {
+      #subtitle-box {
+        padding-top: 0.25rem;
+        padding-bottom: 0.25rem;
+      }
+      #subtitle-text {
+        font-size: 0.95rem;
+        line-height: 1.25;
+      }
+      #pron-panel {
+        padding: 0.75rem 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ESCENARIO 3D A PANTALLA COMPLETA (LORO AZUL + LIBROS + BIBLIOTECA) -->
+  <div id="stage-3d" title="Arrastra para girar la cámara alrededor de Blue"></div>
+
+  <!-- TOASTS DE NOTIFICACIÓN (SIN ALERT NI CONFIRM) -->
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- MODAL OPCIONAL PARA API KEY (VS CODE / GITHUB PAGES) -->
+  <div id="apikey-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="bg-white text-slate-800 rounded-3xl shadow-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-display font-black flex items-center gap-2">
+          <span>🔑</span> Configurar API Key de Gemini
+        </h3>
+        <button id="btn-close-apikey" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        Si abres esta app desde <strong>Visual Studio Code</strong> o <strong>GitHub Pages</strong>, pega aquí tu clave de Google AI Studio (empieza con <code>AIzaSy...</code>). En esta vista previa puedes dejarla vacía.
+      </p>
+      <input
+        id="apikey-input"
+        type="password"
+        placeholder="AIzaSy..."
+        class="w-full rounded-2xl border-2 border-slate-200 focus:border-sky-500 px-4 py-3 text-sm outline-none"
+      />
+      <div class="flex justify-end gap-2">
+        <button id="btn-clear-apikey" type="button" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">
+          Automática
+        </button>
+        <button id="btn-save-apikey" type="button" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-xs sm:text-sm shadow-md">
+          Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAPA DE INTERFAZ FLOTANTE SOBRE EL 3D (ESTILO APP DE IPAD) -->
+  <div class="safe-shell relative z-10 h-full w-full flex flex-col justify-between sm:p-4 lg:p-5 pointer-events-none">
+
+    <!-- =================================================================== -->
+    <!-- BARRA SUPERIOR FLOTANTE                                             -->
+    <!-- =================================================================== -->
+    <header class="w-full max-w-5xl mx-auto flex flex-col gap-2 pointer-events-auto">
+      <div class="glass-dark rounded-3xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2 shadow-xl">
+        <!-- Marca + Nombre del Autor -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 flex items-center justify-center text-xl shadow-md shrink-0">
+            🦜
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h1 class="text-base sm:text-lg font-display font-black tracking-tight leading-none text-white">
+                Blue English <span class="text-sky-300">Studio</span>
+              </h1>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm">
+                Ing. César Cárdenas
+              </span>
+            </div>
+            <div class="flex items-center gap-2 mt-0.5">
+              <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="status-text" class="text-[11px] sm:text-xs font-semibold text-sky-100/90">Blue está listo para conversar</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progreso y Utilidades -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <div class="hidden sm:flex items-center gap-2 bg-white/10 border border-white/15 rounded-2xl px-3 py-1.5 text-xs font-extrabold">
+            <span class="text-amber-300">⭐ <span id="stat-stars">0</span></span>
+            <span class="text-white/30">|</span>
+            <span class="text-sky-300">⚡ <span id="stat-xp">0</span> XP</span>
+          </div>
+
+          <button id="btn-mute" type="button" class="btn-press w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-sm" title="Silenciar / Activar voz">
+            <i id="icon-mute" class="fa-solid fa-volume-high text-sky-300"></i>
+          </button>
+
+          <button id="btn-toggle-settings" type="button" class="btn-press px-3 h-9 sm:h-10 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center gap-1.5 text-xs font-bold" title="Cambiar perfil y nivel">
+            <i class="fa-solid fa-sliders text-amber-300"></i>
+            <span id="current-pill-label" class="hidden md:inline">Jóvenes • Básico</span>
+          </button>
+
+          <button id="btn-open-apikey" type="button" class="btn-press w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-sm" title="Configurar API Key">
+            <i class="fa-solid fa-key text-amber-300"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL DESPLEGABLE DE PERFIL (NIÑOS / JÓVENES / ADULTO MAYOR) + NIVEL + MODO -->
+      <div id="settings-drawer" class="hidden glass-dark rounded-3xl p-3 sm:p-4 shadow-2xl grid grid-cols-1 md:grid-cols-3 gap-3">
+        <!-- Perfil -->
+        <div>
+          <span class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-200/80 mb-1.5 px-1">Perfil</span>
+          <div class="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-2xl">
+            <button type="button" data-audience="ninos" class="audience-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold text-white/75">🧒 Niños</button>
+            <button type="button" data-audience="jovenes" class="audience-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold bg-sky-500 text-white shadow">🎧 Jóvenes</button>
+            <button type="button" data-audience="adulto" class="audience-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold text-white/75">🌟 Mayor</button>
+          </div>
+        </div>
+        <!-- Nivel -->
+        <div>
+          <span class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-200/80 mb-1.5 px-1">Nivel de Inglés</span>
+          <div class="grid grid-cols-3 gap-1 bg-black/30 p-1 rounded-2xl">
+            <button type="button" data-level="basico" class="level-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-white shadow">🌱 Básico</button>
+            <button type="button" data-level="intermedio" class="level-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold text-white/75">🌿 Intermedio</button>
+            <button type="button" data-level="avanzado" class="level-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold text-white/75">🌳 Avanzado</button>
+          </div>
+        </div>
+        <!-- Modo -->
+        <div>
+          <span class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-200/80 mb-1.5 px-1">Modo de Práctica</span>
+          <div class="grid grid-cols-2 gap-1 bg-black/30 p-1 rounded-2xl">
+            <button type="button" data-mode="chat" class="mode-btn btn-press py-2 px-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow">💬 Conversar</button>
+            <button type="button" data-mode="pron" class="mode-btn btn-press py-2 px-2 rounded-xl text-xs font-extrabold text-white/75">🎯 Pronunciación</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- ZONA INFERIOR: SUBTÍTULOS EN VIVO + PRONUNCIACIÓN + DOCK DE VOZ     -->
+    <!-- =================================================================== -->
+    <div class="w-full max-w-3xl mx-auto flex flex-col gap-2.5 pointer-events-auto">
+
+      <!-- PANEL FLOTANTE DE PRONUNCIACIÓN (SOLO EN MODO PRONUNCIACIÓN) -->
+      <div id="pron-panel" class="hidden glass-light text-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span id="pron-badge" class="text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-100 text-emerald-700">
+            Nivel Básico • Frase 1
+          </span>
+          <button id="btn-next-phrase" type="button" class="btn-press px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-700 text-xs font-extrabold">
+            Siguiente <i class="fa-solid fa-arrow-right ml-1"></i>
+          </button>
+        </div>
+
+        <div class="text-center space-y-1">
+          <p id="pron-english" class="text-xl sm:text-2xl font-display font-black text-slate-900 leading-tight"></p>
+          <p id="pron-spanish" class="text-xs sm:text-sm text-slate-600 font-medium"></p>
+          <p class="inline-block bg-amber-100 text-amber-900 px-3 py-1 rounded-xl text-xs font-bold">
+            🗣️ <span id="pron-phonetic"></span>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-2">
+          <button id="btn-pron-play" type="button" class="btn-press px-4 py-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs sm:text-sm font-extrabold shadow">
+            <i class="fa-solid fa-volume-high mr-1"></i>Escuchar
+          </button>
+          <button id="btn-pron-slow" type="button" class="btn-press px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs sm:text-sm font-extrabold shadow">
+            🐢 Lento
+          </button>
+        </div>
+
+        <!-- Resultado palabra por palabra -->
+        <div id="pron-result-box" class="hidden rounded-2xl bg-slate-100/90 border border-slate-200 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div id="pron-words-diff" class="flex flex-wrap gap-1.5"></div>
+            <span id="pron-score" class="text-2xl font-display font-black text-emerald-600 shrink-0">0%</span>
+          </div>
+          <p id="pron-feedback" class="text-xs sm:text-sm text-slate-700 font-semibold"></p>
+        </div>
+      </div>
+
+      <!-- PANEL DESPLEGABLE DE CHAT E HISTORIAL (OPCIONAL) -->
+      <div id="chat-drawer" class="hidden glass-dark rounded-3xl p-3 sm:p-4 shadow-2xl flex flex-col gap-2.5 max-h-[38dvh]">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-sky-200">Historial de Conversación</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-reset-chat" type="button" class="text-xs font-bold text-amber-300 hover:text-amber-200">
+              <i class="fa-solid fa-rotate-right mr-1"></i>Reiniciar
+            </button>
+            <button id="btn-close-chat" type="button" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Temas rápidos -->
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-topic="¡Hola Blue! Quiero presentarme en inglés" class="topic-chip btn-press px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">👋 Presentarme</button>
+          <button type="button" data-topic="Practiquemos cómo pedir un café en inglés" class="topic-chip btn-press px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">☕ Cafetería</button>
+          <button type="button" data-topic="Enséñame frases útiles en inglés para viajar" class="topic-chip btn-press px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">✈️ Viajes</button>
+          <button type="button" data-topic="Hablemos de mi día en inglés" class="topic-chip btn-press px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15">🏡 Mi Día</button>
+        </div>
+
+        <div id="chat-messages" class="custom-scroll flex-1 overflow-y-auto space-y-2 pr-1 text-xs sm:text-sm"></div>
+
+        <!-- Entrada por texto -->
+        <form id="chat-form" class="flex items-center gap-2 pt-1">
+          <input
+            id="chat-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Escribe en español o inglés..."
+            class="flex-1 bg-white/15 focus:bg-white/20 border border-white/20 rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder-white/60 outline-none"
+          />
+          <button type="submit" class="btn-press px-4 py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-sm shadow-md">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </form>
+      </div>
+
+      <!-- SUBTÍTULO EN VIVO FLOTANTE (COMO EN EL IPAD DE LA FOTO) -->
+      <div id="subtitle-box" class="text-center px-3 py-2 space-y-1.5">
+        <div id="live-user-pill" class="hidden inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/90 text-white text-xs sm:text-sm font-bold shadow-lg">
+          <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+          <span id="live-user-text">Escuchando...</span>
+        </div>
+
+        <div class="glass-dark rounded-3xl px-4 py-3 sm:px-6 sm:py-3.5 shadow-xl inline-block max-w-full">
+          <p id="subtitle-text" class="subtitle-stroke text-base sm:text-xl font-display font-black text-white leading-snug">
+            ¡Hola! Soy Blue, tu loro tutor en el estudio del Ing. César Cárdenas. ¡Toca el micrófono y platiquemos!
+          </p>
+          <div class="flex items-center justify-center gap-2 mt-2">
+            <button id="btn-replay-sub" type="button" class="btn-press px-3 py-1 rounded-full bg-sky-500/30 hover:bg-sky-500/50 border border-sky-300/40 text-sky-100 text-[11px] font-bold">
+              <i class="fa-solid fa-volume-high mr-1"></i>Escuchar
+            </button>
+            <button id="btn-slow-sub" type="button" class="btn-press px-3 py-1 rounded-full bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300/40 text-amber-100 text-[11px] font-bold">
+              🐢 Lento
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BARRA INFERIOR DE CONTROLES (ESTILO VIDEOLLAMADA INTERACTIVA) -->
+      <div class="glass-dark rounded-3xl px-2.5 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-2 shadow-2xl">
+        <!-- Izquierda: Saludar + Conversación Continua -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btn-greet" type="button" class="btn-press w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/40 text-amber-200 flex items-center justify-center text-lg" title="Saludo amigable de Blue">
+            👋
+          </button>
+          <button id="btn-handsfree" type="button" class="btn-press px-2.5 sm:px-3 h-11 sm:h-12 rounded-2xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 flex items-center gap-1.5 text-xs font-extrabold" title="Conversación Continua (Manos Libres)">
+            <i class="fa-solid fa-infinity"></i>
+            <span class="hidden sm:inline">Fluido</span>
+          </button>
+        </div>
+
+        <!-- Centro: GRAN BOTÓN PRINCIPAL DE MICRÓFONO -->
+        <button id="btn-main-mic" type="button" class="btn-press flex-1 sm:flex-none px-4 sm:px-8 h-12 sm:h-16 rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-display font-black text-sm sm:text-lg shadow-2xl border-2 border-white/30 flex items-center justify-center gap-2 whitespace-nowrap">
+          <i id="icon-main-mic" class="fa-solid fa-microphone text-lg sm:text-xl"></i>
+          <span id="label-main-mic">Hablar con Blue</span>
+        </button>
+
+        <!-- Derecha: Abrir Chat/Teclado + Modo Pronunciación rápido -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btn-quick-pron" type="button" class="btn-press w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center text-base" title="Práctica de Pronunciación">
+            🎯
+          </button>
+          <button id="btn-toggle-chat" type="button" class="btn-press w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center text-base" title="Abrir teclado e historial">
+            <i class="fa-solid fa-keyboard"></i>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MOTOR 3D (LORO AZUL + LIBROS + BIBLIOTECA) + IA GEMINI + VOZ JOVIAL     -->
+  <!-- ======================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. CONFIGURACIÓN DE API Y ESTADO (LISTO PARA VS CODE, GITHUB PAGES Y WEB)
+    // =========================================================================
+    const DEFAULT_API_KEY = "AQ.Ab8RN6JTNUqR6uZnOFoEvfEtD3mRfiD0gFO2JilRKalyRmVQCA";
+    const TEXT_MODEL = "gemini-3-flash-preview";
+    const TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
+    function getApiKey() {
+      try {
+        const saved = localStorage.getItem('blue_gemini_api_key');
+        if (saved && saved.trim()) return saved.trim();
+      } catch (e) {}
+      return DEFAULT_API_KEY;
+    }
+
+    function buildAuthHeaders() {
+      const headers = { 'Content-Type': 'application/json' };
+      const key = getApiKey();
+      if (key) headers['x-goog-api-key'] = key;
+      return headers;
+    }
+
+    function buildGeminiUrl(model) {
+      const key = getApiKey();
+      const base = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      return key ? `${base}?key=${encodeURIComponent(key)}` : base;
+    }
+
+    const state = {
+      audience: 'jovenes',    // 'ninos' | 'jovenes' | 'adulto'
+      level: 'basico',        // 'basico' | 'intermedio' | 'avanzado'
+      mode: 'chat',           // 'chat' | 'pron'
+      muted: false,
+      handsFree: true,
+      isListening: false,
+      isRecordingFallback: false,
+      isSpeaking: false,
+      isThinking: false,
+      celebratingUntil: 0,
+      phraseIndex: 0,
+      currentSubtitle: "",
+      chatHistory: [],
+      ttsCache: new Map(),
+      lastSubmittedText: "",
+      lastSubmittedAt: 0,
+      stars: 0,
+      xp: 0
+    };
+
+    const PHRASES_BY_LEVEL = {
+      basico: [
+        { en: "Hello! Nice to meet you today.", es: "¡Hola! Qué gusto conocerte hoy.", phonetic: "Je-lóu! Nais tu mit yu tu-déi." },
+        { en: "I would like a cup of coffee, please.", es: "Me gustaría una taza de café, por favor.", phonetic: "Ai wud laik a kap of kó-fi, plis." },
+        { en: "My family is very happy and kind.", es: "Mi familia es muy feliz y amable.", phonetic: "Mai fá-mi-li is vé-ri já-pi and kaind." },
+        { en: "Thank you very much for your help.", es: "Muchas gracias por tu ayuda.", phonetic: "Zenk yu vé-ri mach for yur jelp." }
+      ],
+      intermedio: [
+        { en: "I am practicing English every day to feel confident.", es: "Estoy practicando inglés cada día para sentirme seguro.", phonetic: "Ai am prák-ti-sing Íng-lish év-ri dei tu fil kón-fi-dent." },
+        { en: "Could you recommend a good restaurant near here?", es: "¿Podrías recomendarme un buen restaurante cerca de aquí?", phonetic: "Kud yu re-ko-ménd a gud rés-to-rant nir jir?" },
+        { en: "I really enjoy listening to music while I travel.", es: "Disfruto mucho escuchar música mientras viajo.", phonetic: "Ai rí-li en-yói lí-se-ning tu miú-zik wail ai trá-vel." }
+      ],
+      avanzado: [
+        { en: "Effective communication opens doors to great opportunities.", es: "La comunicación efectiva abre puertas a grandes oportunidades.", phonetic: "I-fék-tiv ko-miu-ni-kéi-shon óu-penz dorz tu greit o-por-tiú-ni-tiz." },
+        { en: "I appreciate your perspective on this innovative idea.", es: "Aprecio tu perspectiva sobre esta idea innovadora.", phonetic: "Ai a-prí-shi-eit yur pers-pék-tiv on dis í-no-vei-tiv ai-día." },
+        { en: "Although the challenge was tough, we succeeded together.", es: "Aunque el reto fue difícil, lo logramos juntos.", phonetic: "Ol-dóu da chá-lench was taf, wi sak-sí-ded tu-gué-der." }
+      ]
+    };
+
+    // =========================================================================
+    // 2. UTILIDADES DE INTERFAZ Y NOTIFICACIONES
+    // =========================================================================
+    function showToast(msg, tone = 'info') {
+      const tones = {
+        info: 'bg-slate-900/90 text-white border-white/15',
+        emerald: 'bg-emerald-600/95 text-white border-emerald-400/40',
+        amber: 'bg-amber-500/95 text-slate-950 border-amber-300',
+        rose: 'bg-rose-600/95 text-white border-rose-400/40'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold transition-all duration-300 ${tones[tone] || tones.info}`;
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    function addProgress(xpDelta, starsDelta = 0) {
+      state.xp += xpDelta;
+      state.stars += starsDelta;
+      document.getElementById('stat-xp').textContent = state.xp;
+      document.getElementById('stat-stars').textContent = state.stars;
+    }
+
+    function setSubtitle(text) {
+      state.currentSubtitle = text;
+      document.getElementById('subtitle-text').textContent = text;
+    }
+
+    function updateStatusUI() {
+      const dot = document.getElementById('status-dot');
+      const txt = document.getElementById('status-text');
+      const btn = document.getElementById('btn-main-mic');
+      const icon = document.getElementById('icon-main-mic');
+      const label = document.getElementById('label-main-mic');
+
+      const micOn = state.isListening || state.isRecordingFallback;
+
+      if (micOn) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping';
+        txt.textContent = state.isRecordingFallback ? 'Grabando tu voz...' : 'Blue te está escuchando...';
+        btn.className = 'btn-press mic-active flex-1 sm:flex-none px-4 sm:px-8 h-12 sm:h-16 rounded-full bg-gradient-to-r from-rose-500 to-orange-500 text-white font-display font-black text-sm sm:text-lg shadow-2xl border-2 border-white/40 flex items-center justify-center gap-2 whitespace-nowrap';
+        icon.className = 'fa-solid fa-stop text-lg sm:text-xl';
+        label.textContent = state.isRecordingFallback ? 'Enviar voz' : 'Escuchando...';
+      } else if (state.isSpeaking) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse';
+        txt.textContent = 'Blue está hablando...';
+        btn.className = 'btn-press flex-1 sm:flex-none px-4 sm:px-8 h-12 sm:h-16 rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-display font-black text-sm sm:text-lg shadow-2xl border-2 border-white/30 flex items-center justify-center gap-2 whitespace-nowrap';
+        icon.className = 'fa-solid fa-microphone text-lg sm:text-xl';
+        label.textContent = state.mode === 'pron' ? 'Repetir frase' : 'Hablar con Blue';
+      } else if (state.isThinking) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+        txt.textContent = 'Blue está respondiendo...';
+        btn.className = 'btn-press flex-1 sm:flex-none px-4 sm:px-8 h-12 sm:h-16 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display font-black text-sm sm:text-lg shadow-2xl border-2 border-white/30 flex items-center justify-center gap-2 whitespace-nowrap';
+        icon.className = 'fa-solid fa-sparkles text-lg sm:text-xl';
+        label.textContent = 'Pensando...';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        txt.textContent = 'Blue está listo para conversar';
+        btn.className = 'btn-press flex-1 sm:flex-none px-4 sm:px-8 h-12 sm:h-16 rounded-full bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-display font-black text-sm sm:text-lg shadow-2xl border-2 border-white/30 flex items-center justify-center gap-2 whitespace-nowrap';
+        icon.className = 'fa-solid fa-microphone text-lg sm:text-xl';
+        label.textContent = state.mode === 'pron' ? 'Repetir frase' : 'Hablar con Blue';
+      }
+    }
+
+    // =========================================================================
+    // 3. MOTOR DE AUDIO NEURONAL JOVIAL + ANALYSER PARA LIP-SYNC DEL PICO 3D
+    // =========================================================================
+    let audioCtx = null;
+    let analyserNode = null;
+    let analyserData = null;
+    let currentAudioSource = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 256;
+        analyserData = new Uint8Array(analyserNode.frequencyBinCount);
+        analyserNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function getVoiceEnergy() {
+      if (!state.isSpeaking) return 0;
+      if (analyserNode && analyserData && currentAudioSource) {
+        analyserNode.getByteTimeDomainData(analyserData);
+        let sum = 0;
+        for (let i = 0; i < analyserData.length; i++) {
+          const v = (analyserData[i] - 128) / 128;
+          sum += v * v;
+        }
+        return Math.min(1, Math.sqrt(sum / analyserData.length) * 5.6);
+      }
+      return 0.35 + Math.abs(Math.sin(performance.now() * 0.02)) * 0.55;
+    }
+
+    function stopAllAudio() {
+      if (currentAudioSource) {
+        try {
+          currentAudioSource.onended = null;
+          currentAudioSource.stop();
+        } catch (e) {}
+        currentAudioSource = null;
+      }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      state.isSpeaking = false;
+      updateStatusUI();
+    }
+
+    function decodeBase64(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function pcm16ToBuffer(bytes, ctx, sampleRate = 24000) {
+      const pcm = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+      const buf = ctx.createBuffer(1, pcm.length, sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768.0;
+      return buf;
+    }
+
+    function cleanSpeech(text) {
+      return text
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+        .replace(/[*_#`~]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function playBuffer(buffer, rate = 1.0) {
+      return new Promise((resolve) => {
+        const ctx = unlockAudio();
+        stopAllAudio();
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.playbackRate.value = rate;
+        src.connect(analyserNode);
+
+        currentAudioSource = src;
+        state.isSpeaking = true;
+        updateStatusUI();
+
+        src.onended = () => {
+          if (currentAudioSource === src) currentAudioSource = null;
+          state.isSpeaking = false;
+          updateStatusUI();
+          resolve();
+        };
+        src.start(0);
+      });
+    }
+
+    function speakFallback(cleanText, { slow = false, forceEnglish = false } = {}) {
+      return new Promise((resolve) => {
+        if (!('speechSynthesis' in window) || state.muted) { resolve(); return; }
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(cleanText);
+        u.lang = forceEnglish ? 'en-US' : 'es-MX';
+
+        const voices = window.speechSynthesis.getVoices();
+        let chosen = null;
+        if (forceEnglish) {
+          chosen = voices.find(v => /en-US/i.test(v.lang) && /natural|google|samantha|aria/i.test(v.name))
+                || voices.find(v => /^en/i.test(v.lang));
+        } else {
+          chosen = voices.find(v => /es-(MX|US|PE|CO|419|AR)/i.test(v.lang) && /natural|google|dalia|paulina|salome/i.test(v.name))
+                || voices.find(v => /es-(MX|US|PE|CO|419)/i.test(v.lang))
+                || voices.find(v => /^es/i.test(v.lang));
+        }
+        if (chosen) u.voice = chosen;
+        u.rate = slow ? 0.78 : (state.audience === 'adulto' ? 0.92 : 1.04);
+        u.pitch = state.audience === 'ninos' ? 1.14 : 1.06;
+
+        u.onstart = () => { state.isSpeaking = true; updateStatusUI(); };
+        u.onend = () => { state.isSpeaking = false; updateStatusUI(); resolve(); };
+        u.onerror = () => { state.isSpeaking = false; updateStatusUI(); resolve(); };
+        window.speechSynthesis.speak(u);
+      });
+    }
+
+    async function speakWithBlue(rawText, { slow = false, forceEnglish = false } = {}) {
+      const clean = cleanSpeech(rawText);
+      if (!clean || state.muted) return;
+
+      unlockAudio();
+      const voiceName = state.audience === 'adulto' ? 'Sulafat' : 'Puck';
+      const cacheKey = `${voiceName}_${forceEnglish ? 'en' : 'es'}_${clean}`;
+
+      if (state.ttsCache.has(cacheKey)) {
+        await playBuffer(state.ttsCache.get(cacheKey), slow ? 0.78 : 1.0);
+        return;
+      }
+
+      const buf = await fetchTTSBuffer(clean, { voiceName, forceEnglish, timeoutMs: 1850 });
+      if (buf) {
+        state.ttsCache.set(cacheKey, buf);
+        await playBuffer(buf, slow ? 0.78 : 1.0);
+      } else {
+        await speakFallback(clean, { slow, forceEnglish });
+      }
+    }
+
+    // Descarga y decodifica audio neuronal con límite estricto de latencia
+    async function fetchTTSBuffer(clean, { voiceName, forceEnglish = false, timeoutMs = 1850 } = {}) {
+      const prompt = forceEnglish
+        ? `Say cheerfully in clear American English: ${clean}`
+        : `Di con voz jovial, cálida y natural en Español Latino: ${clean}`;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+      try {
+        const res = await fetch(buildGeminiUrl(TTS_MODEL), {
+          method: 'POST',
+          headers: buildAuthHeaders(),
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName } }
+              }
+            }
+          })
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) return null;
+
+        const data = await res.json();
+        const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        if (!inline?.data) return null;
+
+        let sr = 24000;
+        const m = (inline.mimeType || '').match(/rate=(\d+)/);
+        if (m) sr = parseInt(m[1], 10);
+
+        return pcm16ToBuffer(decodeBase64(inline.data), unlockAudio(), sr);
+      } catch (err) {
+        clearTimeout(timeoutId);
+        return null;
+      }
+    }
+
+    // Precarga silenciosa en segundo plano para respuesta en 0 ms
+    function prefetchTTS(rawText, { forceEnglish = false } = {}) {
+      const clean = cleanSpeech(rawText);
+      if (!clean || state.muted) return;
+      const voiceName = state.audience === 'adulto' ? 'Sulafat' : 'Puck';
+      const cacheKey = `${voiceName}_${forceEnglish ? 'en' : 'es'}_${clean}`;
+      if (state.ttsCache.has(cacheKey)) return;
+
+      fetchTTSBuffer(clean, { voiceName, forceEnglish, timeoutMs: 3500 }).then((buf) => {
+        if (buf) state.ttsCache.set(cacheKey, buf);
+      });
+    }
+
+    // =========================================================================
+    // 4. CONEXIÓN CON GEMINI (REINTENTO EXPONENCIAL Y BAJA LATENCIA)
+    // =========================================================================
+    async function fetchWithBackoff(url, options, maxRetries = 2) {
+      let delay = 450;
+      for (let i = 0; i < maxRetries; i++) {
+        try {
+          const res = await fetch(url, options);
+          if (res.ok) return res;
+          if (res.status === 400 || res.status === 401 || res.status === 403) {
+            const err = new Error(`Auth ${res.status}`);
+            err.status = res.status;
+            throw err;
+          }
+          if (i === maxRetries - 1) throw new Error(`HTTP ${res.status}`);
+        } catch (err) {
+          if (err.status === 400 || err.status === 401 || err.status === 403 || i === maxRetries - 1) throw err;
+        }
+        await new Promise(r => setTimeout(r, delay));
+        delay *= 2;
+      }
+    }
+
+    function buildSystemPrompt() {
+      const aud = {
+        ninos: "Hablas con un NIÑO. Sé súper alegre, juguetón, paciente y usa frases claras.",
+        jovenes: "Hablas con un JOVEN. Sé muy jovial, dinámico, cercano y práctico.",
+        adulto: "Hablas con un ADULTO MAYOR. Sé sumamente cálido, respetuoso, paciente y claro."
+      }[state.audience];
+
+      const lvl = {
+        basico: "Nivel BÁSICO: Enseña SIEMPRE 1 frase útil en inglés entre comillas simples, su guía fonética corta y su significado en Español Latino.",
+        intermedio: "Nivel INTERMEDIO: Combina diálogo natural en inglés, 1 expresión o colocación útil y una corrección/tip breve en Español Latino.",
+        avanzado: "Nivel AVANZADO: Conversa principalmente en inglés natural con modismos reales y 1 matiz de pronunciación o registro."
+      }[state.level];
+
+      return `Eres Blue, un carismático loro azul 3D tutor de inglés en 'Blue English Studio' del Ing. César Cárdenas.
+${aud}
+${lvl}
+REGLAS PEDAGÓGICAS Y DE FLUIDEZ:
+- NUNCA respondas con un simple "ok" ni dejes de enseñar: SIEMPRE aporta valor didáctico (1 frase en inglés, pronunciación o ejemplo breve, y una pregunta para continuar).
+- Mantén el ritmo ágil (unas 25 a 42 palabras) para que la voz jovial responda rápido y sin trabas.`;
+    }
+
+    function buildContents() {
+      const slice = state.chatHistory.slice(-6);
+      const out = [];
+      for (const m of slice) {
+        const role = m.role === 'user' ? 'user' : 'model';
+        if (out.length && out[out.length - 1].role === role) {
+          out[out.length - 1].parts[0].text += '\n' + m.text;
+        } else {
+          out.push({ role, parts: [{ text: m.text }] });
+        }
+      }
+      while (out.length && out[0].role !== 'user') out.shift();
+      return out;
+    }
+
+    // Tutor pedagógico local de respaldo (evita silencios o respuestas vacías si la API falla)
+    function buildLocalTeachingFallback(userText) {
+      const q = (userText || '').toLowerCase();
+      const topic =
+        /caf[eé]|coffee|pedir|ordenar/.test(q) ? {
+          en: "I would like a coffee, please.",
+          ph: "Ai wud laik a kó-fi, plis",
+          es: "Quisiera un café, por favor"
+        } : /viaj|travel|hotel|aeropuerto/.test(q) ? {
+          en: "Where is the train station?",
+          ph: "Wer is da trein stéi-shon",
+          es: "¿Dónde está la estación de tren?"
+        } : /familia|family|hijo|mam[aá]|pap[aá]/.test(q) ? {
+          en: "This is my family.",
+          ph: "Dis is mai fá-mi-li",
+          es: "Esta es mi familia"
+        } : /trabajo|job|entrevista|work/.test(q) ? {
+          en: "I enjoy working in a team.",
+          ph: "Ai en-yói wér-king in a tim",
+          es: "Disfruto trabajar en equipo"
+        } : state.level === 'avanzado' ? {
+          en: "Could you walk me through that idea?",
+          ph: "Kud yu wok mi zru dat ai-día",
+          es: "¿Podrías explicarme esa idea paso a paso?"
+        } : state.level === 'intermedio' ? {
+          en: "I am practicing English every day.",
+          ph: "Ai am prák-ti-sing Íng-lish év-ri dei",
+          es: "Estoy practicando inglés todos los días"
+        } : {
+          en: "Nice to meet you today!",
+          ph: "Nais tu mit yu tu-déi",
+          es: "¡Qué gusto conocerte hoy!"
+        };
+
+      const closing =
+        state.audience === 'adulto' ? "¿Lo repetimos con calma?" :
+        state.audience === 'ninos' ? "¡Repítelo conmigo con fuerza!" :
+        "¿Te animas a decirlo en voz alta?";
+
+      return `¡Vamos! Enseña esta frase: '${topic.en}' (${topic.ph}) = ${topic.es}. ${closing}`;
+    }
+
+    async function askGemini(contents) {
+      const res = await fetchWithBackoff(buildGeminiUrl(TEXT_MODEL), {
+        method: 'POST',
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({
+          contents,
+          systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+          generationConfig: { temperature: 0.72, maxOutputTokens: 150 }
+        })
+      }, 2);
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text || !text.trim()) throw new Error('Vacío');
+      return text.trim();
+    }
+
+    // =========================================================================
+    // 5. MICRÓFONO FLUIDO (DIRECTO AL TOCAR, SIN PEDIR AL INICIAR)
+    // =========================================================================
+    const SpeechRecAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let activeRec = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+
+    function showLiveUserPill(visible, text = '') {
+      const pill = document.getElementById('live-user-pill');
+      const span = document.getElementById('live-user-text');
+      if (visible) {
+        pill.classList.remove('hidden');
+        span.textContent = text || 'Escuchando...';
+      } else {
+        pill.classList.add('hidden');
+      }
+    }
+
+    function stopMic() {
+      if (activeRec) {
+        try {
+          activeRec.onend = null;
+          activeRec.onresult = null;
+          activeRec.onerror = null;
+          activeRec.abort();
+        } catch (e) {}
+        activeRec = null;
+      }
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        try { mediaRecorder.stop(); } catch (e) {}
+      }
+      state.isListening = false;
+      state.isRecordingFallback = false;
+      showLiveUserPill(false);
+      updateStatusUI();
+    }
+
+    function toggleMainMic() {
+      unlockAudio();
+
+      if (state.isRecordingFallback && mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+      if (state.isListening) {
+        stopMic();
+        return;
+      }
+
+      stopAllAudio();
+      startMicNow();
+    }
+
+    function startMicNow() {
+      const isPron = state.mode === 'pron';
+
+      if (window.location.protocol === 'file:') {
+        showToast('Para usar el micrófono abre el archivo con VS Code Live Server o GitHub Pages (HTTPS).', 'amber');
+      }
+
+      if (SpeechRecAPI) {
+        try {
+          const rec = new SpeechRecAPI();
+          activeRec = rec;
+          rec.lang = (isPron || state.level === 'avanzado') ? 'en-US' : 'es-MX';
+          rec.continuous = false;
+          rec.interimResults = true;
+          rec.maxAlternatives = 1;
+
+          let finalText = '';
+          let lastInterim = '';
+          let handled = false;
+          let silenceTimer = null;
+
+          const clearSilenceTimer = () => {
+            if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+          };
+
+          rec.onstart = () => {
+            state.isListening = true;
+            showLiveUserPill(true, isPron ? 'Repite la frase en inglés...' : '¡Te escucho! Habla con confianza...');
+            updateStatusUI();
+          };
+
+          rec.onresult = (e) => {
+            let interim = '';
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+              if (e.results[i].isFinal) finalText += e.results[i][0].transcript + ' ';
+              else interim += e.results[i][0].transcript;
+            }
+            lastInterim = interim;
+            const prev = (finalText + interim).trim();
+            if (prev) {
+              showLiveUserPill(true, `"${prev}"`);
+              // Cierre rápido tras 950 ms de silencio para eliminar retrasos entre turnos
+              clearSilenceTimer();
+              silenceTimer = setTimeout(() => {
+                try { rec.stop(); } catch (err) {}
+              }, 950);
+            }
+          };
+
+          rec.onerror = (e) => {
+            clearSilenceTimer();
+            state.isListening = false;
+            showLiveUserPill(false);
+            updateStatusUI();
+            if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+              showToast('Permite el micrófono en el candado del navegador o usa el botón de teclado ⌨️.', 'amber');
+            } else if (e.error === 'network' && !isPron) {
+              startMediaRecorderFallback();
+            }
+          };
+
+          rec.onend = () => {
+            clearSilenceTimer();
+            state.isListening = false;
+            showLiveUserPill(false);
+            updateStatusUI();
+            if (handled) return;
+            const spoken = (finalText || lastInterim).trim();
+            if (spoken) {
+              handled = true;
+              if (isPron) evaluatePronunciation(spoken);
+              else handleUserTurn(spoken, true);
+            }
+          };
+
+          rec.start();
+          return;
+        } catch (err) {}
+      }
+
+      if (!isPron) {
+        startMediaRecorderFallback();
+      } else {
+        showToast('Tu navegador no soporta dictado aquí. Usa el botón de teclado para conversar.', 'amber');
+      }
+    }
+
+    async function startMediaRecorderFallback() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Usa el botón de teclado ⌨️ para escribirle a Blue.', 'amber');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          state.isRecordingFallback = false;
+          showLiveUserPill(false);
+          updateStatusUI();
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          if (blob.size < 400) return;
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            handleAudioTurn(String(reader.result).split(',')[1], blob.type || 'audio/webm');
+          };
+          reader.readAsDataURL(blob);
+        };
+        mediaRecorder.start();
+        state.isRecordingFallback = true;
+        showLiveUserPill(true, 'Grabando... toca "Enviar mi voz" al terminar.');
+        updateStatusUI();
+      } catch (e) {
+        showToast('No se pudo abrir el micrófono. Puedes escribir tocando ⌨️.', 'amber');
+      }
+    }
+
+    // =========================================================================
+    // 6. CONVERSACIÓN Y PRONUNCIACIÓN
+    // =========================================================================
+    function addHistoryBubble(role, text) {
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = role === 'user'
+        ? 'ml-auto max-w-[85%] bg-sky-500/80 text-white rounded-2xl rounded-tr-sm px-3 py-2 font-medium'
+        : 'mr-auto max-w-[88%] bg-white/15 text-white rounded-2xl rounded-tl-sm px-3 py-2 font-medium border border-white/10';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function handleUserTurn(userText, fromVoice = false) {
+      const clean = userText.trim();
+      if (!clean || state.isThinking) return;
+
+      const now = Date.now();
+      if (clean.toLowerCase() === state.lastSubmittedText.toLowerCase() && (now - state.lastSubmittedAt) < 2500) return;
+      state.lastSubmittedText = clean;
+      state.lastSubmittedAt = now;
+
+      state.isThinking = true;
+      updateStatusUI();
+
+      state.chatHistory.push({ role: 'user', text: clean });
+      addHistoryBubble('user', clean);
+      addProgress(10, 1);
+
+      try {
+        const reply = await askGemini(buildContents());
+        state.chatHistory.push({ role: 'blue', text: reply });
+        addHistoryBubble('blue', reply);
+        setSubtitle(reply);
+
+        state.isThinking = false;
+        updateStatusUI();
+
+        await speakWithBlue(reply);
+
+        if (fromVoice && state.handsFree && state.mode === 'chat' && !state.isThinking) {
+          setTimeout(() => {
+            if (state.handsFree && state.mode === 'chat' && !state.isSpeaking && !state.isThinking && !state.isListening) {
+              startMicNow();
+            }
+          }, 220);
+        }
+      } catch (err) {
+        const fallbackReply = buildLocalTeachingFallback(clean);
+        state.chatHistory.push({ role: 'blue', text: fallbackReply });
+        addHistoryBubble('blue', fallbackReply);
+        setSubtitle(fallbackReply);
+
+        state.isThinking = false;
+        updateStatusUI();
+
+        if (err && (err.status === 400 || err.status === 401 || err.status === 403)) {
+          showToast('Modo clase local activo: revisa tu API Key AIzaSy... en 🔑 para IA en vivo.', 'amber');
+        } else {
+          showToast('Conexión lenta: Blue continuó la clase en modo local.', 'info');
+        }
+        await speakWithBlue(fallbackReply);
+      }
+    }
+
+    async function handleAudioTurn(base64Audio, mimeType) {
+      if (state.isThinking) return;
+      state.isThinking = true;
+      updateStatusUI();
+      addHistoryBubble('user', '🎙️ (Mensaje de voz)');
+
+      try {
+        const contents = [
+          ...buildContents(),
+          {
+            role: 'user',
+            parts: [
+              { text: "Escucha el audio del estudiante, corrige con amabilidad si hace falta y enséñale 1 frase útil en inglés con su pronunciación y traducción." },
+              { inlineData: { mimeType, data: base64Audio } }
+            ]
+          }
+        ];
+        const reply = await askGemini(contents);
+        state.chatHistory.push({ role: 'user', text: '(Audio del estudiante)' });
+        state.chatHistory.push({ role: 'blue', text: reply });
+        addHistoryBubble('blue', reply);
+        setSubtitle(reply);
+        addProgress(15, 1);
+
+        state.isThinking = false;
+        updateStatusUI();
+        await speakWithBlue(reply);
+      } catch (err) {
+        const fallbackReply = buildLocalTeachingFallback('audio');
+        state.chatHistory.push({ role: 'blue', text: fallbackReply });
+        addHistoryBubble('blue', fallbackReply);
+        setSubtitle(fallbackReply);
+
+        state.isThinking = false;
+        updateStatusUI();
+        showToast('No se pudo analizar el audio en la nube; Blue te dejó una frase para practicar.', 'amber');
+        await speakWithBlue(fallbackReply);
+      }
+    }
+
+    async function handleAudioTurn(base64Audio, mimeType) {
+      if (state.isThinking) return;
+      state.isThinking = true;
+      updateStatusUI();
+      addHistoryBubble('user', '🎙️ (Mensaje de voz)');
+
+      try {
+        const contents = [
+          ...buildContents(),
+          {
+            role: 'user',
+            parts: [
+              { text: "Escucha el audio del estudiante y respóndele de forma súper jovial y natural." },
+              { inlineData: { mimeType, data: base64Audio } }
+            ]
+          }
+        ];
+        const reply = await askGemini(contents);
+        state.chatHistory.push({ role: 'user', text: '(Audio del estudiante)' });
+        state.chatHistory.push({ role: 'blue', text: reply });
+        addHistoryBubble('blue', reply);
+        setSubtitle(reply);
+        addProgress(15, 1);
+
+        state.isThinking = false;
+        updateStatusUI();
+        await speakWithBlue(reply);
+      } catch (err) {
+        state.isThinking = false;
+        updateStatusUI();
+        showToast('No se pudo procesar el audio. Revisa tu conexión o API Key.', 'amber');
+      }
+    }
+
+    function resetGreeting(speakNow = false) {
+      document.getElementById('chat-messages').innerHTML = '';
+      state.chatHistory = [];
+
+      const greets = {
+        ninos: "¡Hola amiguito! Soy Blue, tu loro amigo en el estudio del Ingeniero César Cárdenas. ¡Vamos a aprender inglés jugando! ¿Cómo te llamas?",
+        jovenes: "¡Hey, qué alegría verte! Soy Blue, tu loro tutor en el estudio del Ingeniero César Cárdenas. Vamos a soltar tu inglés con total confianza. ¿Cómo estás hoy?",
+        adulto: "¡Muy buen día! Qué gusto recibirle en Blue English Studio del Ingeniero César Cárdenas. Soy Blue y practicaremos inglés paso a paso y con mucha calma. ¿Cómo se encuentra hoy?"
+      };
+
+      const msg = greets[state.audience];
+      state.chatHistory.push({ role: 'blue', text: msg });
+      addHistoryBubble('blue', msg);
+      setSubtitle(msg);
+      if (speakNow) speakWithBlue(msg);
+    }
+
+    function renderPronCard() {
+      const list = PHRASES_BY_LEVEL[state.level];
+      const item = list[state.phraseIndex % list.length];
+      const names = { basico: 'Básico', intermedio: 'Intermedio', avanzado: 'Avanzado' };
+
+      document.getElementById('pron-badge').textContent = `Nivel ${names[state.level]} • Frase ${(state.phraseIndex % list.length) + 1}/${list.length}`;
+      document.getElementById('pron-english').textContent = item.en;
+      document.getElementById('pron-spanish').textContent = item.es;
+      document.getElementById('pron-phonetic').textContent = item.phonetic;
+      document.getElementById('pron-result-box').classList.add('hidden');
+      // Precarga el audio en segundo plano para reproducir sin espera al tocar "Escuchar"
+      prefetchTTS(item.en, { forceEnglish: true });
+    }
+
+    function normalizeW(w) { return w.toLowerCase().replace(/[^a-z0-9']/g, ''); }
+
+    async function evaluatePronunciation(spoken) {
+      const list = PHRASES_BY_LEVEL[state.level];
+      const target = list[state.phraseIndex % list.length];
+      const tWords = target.en.split(/\s+/);
+      const sWords = spoken.split(/\s+/).map(normalizeW).filter(Boolean);
+
+      const diff = document.getElementById('pron-words-diff');
+      diff.innerHTML = '';
+      let hits = 0;
+      const missed = [];
+
+      tWords.forEach((w) => {
+        const ok = sWords.includes(normalizeW(w));
+        if (ok) hits++; else missed.push(w);
+        const span = document.createElement('span');
+        span.className = ok
+          ? 'px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-xs sm:text-sm'
+          : 'px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300 font-extrabold text-xs sm:text-sm';
+        span.textContent = w;
+        diff.appendChild(span);
+      });
+
+      const score = Math.round((hits / Math.max(tWords.length, 1)) * 100);
+      const scoreEl = document.getElementById('pron-score');
+      scoreEl.textContent = `${score}%`;
+      scoreEl.className = `text-2xl font-display font-black shrink-0 ${score >= 80 ? 'text-emerald-600' : score >= 50 ? 'text-amber-600' : 'text-rose-600'}`;
+      document.getElementById('pron-result-box').classList.remove('hidden');
+
+      if (score >= 80) {
+        addProgress(25, 3);
+        state.celebratingUntil = performance.now() + 3200;
+      } else {
+        addProgress(10, 1);
+      }
+
+      const fb = document.getElementById('pron-feedback');
+      fb.textContent = 'Blue está preparando tu consejo...';
+
+      try {
+        const prompt = `El estudiante practicó "${target.en}" y dijo "${spoken}" (${score}%). Palabras por pulir: ${missed.join(', ') || 'ninguna'}. Dale un consejo fonético breve (máximo 2 frases), muy jovial en Español Latino.`;
+        const tip = await askGemini([{ role: 'user', parts: [{ text: prompt }] }]);
+        fb.textContent = tip;
+        setSubtitle(tip);
+        await speakWithBlue(tip);
+      } catch (e) {
+        const fallback = score >= 80
+          ? '¡Fantástico! Sonaste súper natural y claro. ¡Sigue así!'
+          : '¡Buen intento! Escucha la versión lenta y repite con calma las palabras en ámbar.';
+        fb.textContent = fallback;
+        setSubtitle(fallback);
+        await speakWithBlue(fallback);
+      }
+    }
+
+    // =========================================================================
+    // 7. ESCENA 3D CINEMATOGRÁFICA: LORO AZUL + LIBROS + BIBLIOTECA CÁLIDA
+    // =========================================================================
+    let scene, camera, renderer;
+    let parrotRoot, headGroup, lowerBeak, leftWingGroup, rightWingGroup, tailGroup, leftEye, rightEye, crestGroup;
+    let dustPoints, celebrateStars;
+    let isDragging = false, lastX = 0, targetOrbitY = 0;
+
+    // Ajusta el encuadre 3D automáticamente para celular, tablet/iPad y PC
+    function updateCameraForViewport(container) {
+      if (!container || !camera || !renderer) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      const aspect = w / h;
+      camera.aspect = aspect;
+
+      if (aspect < 0.72) {
+        // Celular vertical: aleja un poco la cámara y sube a Blue sobre los subtítulos
+        camera.fov = 44;
+        camera.position.set(0, 1.35, 7.6);
+        camera.lookAt(0, 1.0, 0);
+      } else if (aspect < 1.15) {
+        // Tablet / iPad vertical u horizontal cuadrada (encuadre estilo foto)
+        camera.fov = 38;
+        camera.position.set(0, 1.5, 6.7);
+        camera.lookAt(0, 1.18, 0);
+      } else {
+        // PC o Tablet horizontal panorámica
+        camera.fov = 35;
+        camera.position.set(0, 1.55, 6.2);
+        camera.lookAt(0, 1.25, 0);
+      }
+
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function init3DLibraryAndParrot() {
+      const container = document.getElementById('stage-3d');
+      if (!container || typeof THREE === 'undefined') return;
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x2a160c, 0.055);
+
+      camera = new THREE.PerspectiveCamera(36, container.clientWidth / container.clientHeight, 0.1, 60);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+      updateCameraForViewport(container);
+
+      // ---- ILUMINACIÓN CÁLIDA CINEMATOGRÁFICA DE BIBLIOTECA ----
+      const ambientLight = new THREE.AmbientLight(0xffe8cc, 0.75);
+      scene.add(ambientLight);
+
+      const hemiLight = new THREE.HemisphereLight(0xfff3e0, 0x2c1608, 0.75);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.25);
+      keyLight.position.set(3.5, 6, 5.5);
+      keyLight.castShadow = true;
+      scene.add(keyLight);
+
+      // Luz cálida de lámpara de biblioteca + contraluz azul sutil para resaltar las plumas
+      const lampLight = new THREE.PointLight(0xff9f43, 1.7, 16);
+      lampLight.position.set(-3.2, 3.2, -1.5);
+      scene.add(lampLight);
+
+      const rimLight = new THREE.PointLight(0x38bdf8, 0.85, 12);
+      rimLight.position.set(3.0, 2.8, -2.0);
+      scene.add(rimLight);
+
+      // ---- BIBLIOTECA DE FONDO (ESTANTERÍAS Y ESCRITORIO) ----
+      const libraryGroup = new THREE.Group();
+      scene.add(libraryGroup);
+
+      const woodDark = new THREE.MeshStandardMaterial({ color: 0x2b170d, roughness: 0.88 });
+      const woodMid = new THREE.MeshStandardMaterial({ color: 0x4a2916, roughness: 0.78 });
+
+      const backWall = new THREE.Mesh(new THREE.PlaneGeometry(18, 12), woodDark);
+      backWall.position.set(0, 2, -5.0);
+      libraryGroup.add(backWall);
+
+      // Estanterías con filas de libros coloridos (desenfocados por distancia/niebla)
+      const bookColors = [0x8b2635, 0x1e4d3b, 0x2b4c7e, 0xa86420, 0x5d3754, 0x7a3e1d, 0x2c5f66];
+      const shelfYs = [-0.4, 0.85, 2.1, 3.35];
+      shelfYs.forEach((sy) => {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(14, 0.16, 1.1), woodMid);
+        shelf.position.set(0, sy, -4.4);
+        libraryGroup.add(shelf);
+
+        let bx = -5.6;
+        while (bx < 5.5) {
+          const bw = 0.18 + Math.random() * 0.16;
+          const bh = 0.65 + Math.random() * 0.36;
+          const bMat = new THREE.MeshStandardMaterial({
+            color: bookColors[Math.floor(Math.random() * bookColors.length)],
+            roughness: 0.75
+          });
+          const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.65), bMat);
+          bMesh.position.set(bx + bw / 2, sy + 0.08 + bh / 2, -4.35);
+          bMesh.rotation.z = (Math.random() - 0.5) * 0.06;
+          libraryGroup.add(bMesh);
+          bx += bw + 0.03 + (Math.random() > 0.82 ? 0.25 : 0);
+        }
+      });
+
+      // Columnas verticales de la estantería
+      [-4.2, -1.4, 1.4, 4.2].forEach((px) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 9, 1.15), woodMid);
+        post.position.set(px, 2, -4.4);
+        libraryGroup.add(post);
+      });
+
+      // Escritorio de madera al frente
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(12, 0.5, 5), woodMid);
+      desk.position.set(0, -0.58, 0);
+      desk.receiveShadow = true;
+      libraryGroup.add(desk);
+
+      // ---- GRUPO CENTRAL (PILA DE LIBROS + LORO AZUL) ----
+      parrotRoot = new THREE.Group();
+      scene.add(parrotRoot);
+
+      // Pila de 3 libros clásicos sobre el escritorio (igual que en el iPad)
+      function createStackBook(w, h, d, coverHex, y, rotY) {
+        const g = new THREE.Group();
+        const coverMat = new THREE.MeshStandardMaterial({ color: coverHex, roughness: 0.65 });
+        const pageMat = new THREE.MeshStandardMaterial({ color: 0xf5ebd6, roughness: 0.9 });
+        const goldStrip = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.45, roughness: 0.35 });
+
+        const pages = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, h - 0.07, d - 0.08), pageMat);
+        pages.position.x = 0.04;
+        g.add(pages);
+
+        const topC = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), coverMat);
+        topC.position.y = h / 2 - 0.025;
+        g.add(topC);
+
+        const botC = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), coverMat);
+        botC.position.y = -h / 2 + 0.025;
+        g.add(botC);
+
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, d), coverMat);
+        spine.position.x = -w / 2 + 0.05;
+        g.add(spine);
+
+        const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, d * 0.72), goldStrip);
+        ribbon.position.set(-w / 2 + 0.05, 0, 0);
+        g.add(ribbon);
+
+        g.position.set(0, y, 0);
+        g.rotation.y = rotY;
+        return g;
+      }
+
+      parrotRoot.add(createStackBook(2.35, 0.28, 1.75, 0x7c2d12, -0.18, 0.12));
+      parrotRoot.add(createStackBook(2.15, 0.26, 1.62, 0x9a3412, 0.09, -0.09));
+      parrotRoot.add(createStackBook(1.95, 0.24, 1.5, 0xb45309, 0.34, 0.05));
+
+      // ---- LORO GUACAMAYO AZUL 3D (ESTILO CINEMATOGRÁFICO) ----
+      const royalBlue = new THREE.MeshStandardMaterial({ color: 0x1d63ff, roughness: 0.48, metalness: 0.06 });
+      const brightCyan = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5 });
+      const deepBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 });
+      const goldChest = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.52 });
+      const creamFace = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.65 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.35 });
+      const darkBeak = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.3 });
+      const footMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
+      const eyeBlack = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+      const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+      const birdGroup = new THREE.Group();
+      birdGroup.position.set(0, 0.46, 0.05);
+      parrotRoot.add(birdGroup);
+
+      // Patas posadas en el libro superior
+      [-0.24, 0.24].forEach((x) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.32, 12), footMat);
+        leg.position.set(x, 0.16, 0.08);
+        birdGroup.add(leg);
+        for (let t = -1; t <= 1; t++) {
+          const toe = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), footMat);
+          toe.scale.set(0.75, 0.65, 2.2);
+          toe.position.set(x + t * 0.06, 0.03, 0.17);
+          toe.rotation.y = t * 0.28;
+          birdGroup.add(toe);
+        }
+      });
+
+      // Torso estilizado azul vibrante
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 32), royalBlue);
+      torso.scale.set(0.86, 1.32, 0.82);
+      torso.position.set(0, 1.02, 0);
+      birdGroup.add(torso);
+
+      // Pecho azul cielo suave + banda dorada en V (igual que el loro del iPad)
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 28), brightCyan);
+      belly.scale.set(0.8, 1.15, 0.55);
+      belly.position.set(0, 0.98, 0.26);
+      birdGroup.add(belly);
+
+      const collarL = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), goldChest);
+      collarL.scale.set(1.3, 0.35, 0.45);
+      collarL.position.set(-0.16, 1.36, 0.42);
+      collarL.rotation.z = -0.45;
+      birdGroup.add(collarL);
+
+      const collarR = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), goldChest);
+      collarR.scale.set(1.3, 0.35, 0.45);
+      collarR.position.set(0.16, 1.36, 0.42);
+      collarR.rotation.z = 0.45;
+      birdGroup.add(collarR);
+
+      // Cola larga y elegante colgando sobre los libros
+      tailGroup = new THREE.Group();
+      tailGroup.position.set(0, 0.58, -0.35);
+      birdGroup.add(tailGroup);
+
+      [-0.14, 0, 0.14].forEach((tx, idx) => {
+        const len = idx === 1 ? 1.55 : 1.25;
+        const feather = new THREE.Mesh(new THREE.ConeGeometry(0.13, len, 12), idx === 1 ? royalBlue : deepBlue);
+        feather.scale.set(1, 1, 0.35);
+        feather.rotation.x = Math.PI + 0.34;
+        feather.rotation.z = -tx * 0.6;
+        feather.position.set(tx, -len * 0.45, -0.22);
+        tailGroup.add(feather);
+      });
+
+      // Ala Izquierda (gesticula con energía al hablar)
+      leftWingGroup = new THREE.Group();
+      leftWingGroup.position.set(-0.5, 1.36, 0.02);
+      birdGroup.add(leftWingGroup);
+
+      const wingGeo = new THREE.SphereGeometry(0.36, 20, 20);
+      wingGeo.scale(0.45, 1.85, 0.78);
+      wingGeo.translate(0, -0.52, 0);
+
+      const lwMesh = new THREE.Mesh(wingGeo, royalBlue);
+      leftWingGroup.add(lwMesh);
+      const lwTip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 12), brightCyan);
+      lwTip.rotation.x = Math.PI;
+      lwTip.position.set(-0.02, -1.12, -0.05);
+      leftWingGroup.add(lwTip);
+      leftWingGroup.rotation.z = 0.24;
+
+      // Ala Derecha (pose simpática apoyada en la cintura como en la foto!)
+      rightWingGroup = new THREE.Group();
+      rightWingGroup.position.set(0.5, 1.36, 0.02);
+      birdGroup.add(rightWingGroup);
+
+      const rwMesh = new THREE.Mesh(wingGeo, royalBlue);
+      rightWingGroup.add(rwMesh);
+      const rwTip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 12), brightCyan);
+      rwTip.rotation.x = Math.PI;
+      rwTip.position.set(0.02, -1.12, -0.05);
+      rightWingGroup.add(rwTip);
+      rightWingGroup.rotation.z = -0.32;
+
+      // ---- CABEZA EXPRESIVA ----
+      headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.94, 0.08);
+      birdGroup.add(headGroup);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 28, 28), royalBlue);
+      head.scale.set(0.96, 1.02, 1.02);
+      headGroup.add(head);
+
+      // Parches crema suaves alrededor de los ojos
+      [-0.22, 0.22].forEach((x) => {
+        const patch = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 18), creamFace);
+        patch.scale.set(0.9, 0.82, 0.55);
+        patch.position.set(x, 0.03, 0.34);
+        headGroup.add(patch);
+      });
+
+      // Ojos brillantes y expresivos
+      function makeEye(x) {
+        const eg = new THREE.Group();
+        eg.position.set(x, 0.07, 0.43);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), eyeBlack);
+        eg.add(pupil);
+        const g1 = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), eyeWhite);
+        g1.position.set(-0.03, 0.035, 0.082);
+        eg.add(g1);
+        const g2 = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), eyeWhite);
+        g2.position.set(0.03, -0.025, 0.085);
+        eg.add(g2);
+        return eg;
+      }
+      leftEye = makeEye(-0.21);
+      rightEye = makeEye(0.21);
+      headGroup.add(leftEye, rightEye);
+
+      // Pico superior curvo de guacamayo
+      const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.52, 18), beakMat);
+      upperBeak.rotation.x = Math.PI * 0.62;
+      upperBeak.scale.set(0.85, 1, 0.85);
+      upperBeak.position.set(0, -0.04, 0.55);
+      headGroup.add(upperBeak);
+
+      // Pico inferior articulado (sincronizado con la voz real)
+      lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.3, 14), darkBeak);
+      lowerBeak.rotation.x = Math.PI * 0.42;
+      lowerBeak.position.set(0, -0.17, 0.46);
+      headGroup.add(lowerBeak);
+
+      // Penacho de plumas coquetas en la coronilla
+      crestGroup = new THREE.Group();
+      crestGroup.position.set(0, 0.46, -0.02);
+      headGroup.add(crestGroup);
+      [-0.12, 0, 0.12].forEach((cx, i) => {
+        const pluma = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.36, 10), i === 1 ? brightCyan : royalBlue);
+        pluma.position.set(cx, 0.12, -i * 0.03);
+        pluma.rotation.z = -cx * 2.1;
+        pluma.rotation.x = -0.35;
+        crestGroup.add(pluma);
+      });
+
+      // ---- PARTÍCULAS DORADAS FLOTANDO EN LA BIBLIOTECA ----
+      const pCount = 70;
+      const pPos = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 9;
+        pPos[i * 3 + 1] = Math.random() * 5;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 6;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      dustPoints = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({ color: 0xfde68a, size: 0.06, transparent: true, opacity: 0.55 })
+      );
+      scene.add(dustPoints);
+
+      // Estrellas doradas de celebración
+      celebrateStars = new THREE.Group();
+      celebrateStars.visible = false;
+      const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.5 });
+      for (let i = 0; i < 8; i++) {
+        const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), starMat);
+        const a = (i / 8) * Math.PI * 2;
+        s.position.set(Math.cos(a) * 1.45, 2.2 + (i % 2) * 0.45, Math.sin(a) * 1.2);
+        celebrateStars.add(s);
+      }
+      parrotRoot.add(celebrateStars);
+
+      // ---- CONTROL INTERACTIVO DE CÁMARA (MOUSE Y TOUCH) ----
+      const onStart = (x) => { isDragging = true; lastX = x; };
+      const onMove = (x) => {
+        if (!isDragging) return;
+        targetOrbitY += (x - lastX) * 0.008;
+        targetOrbitY = Math.max(-0.85, Math.min(0.85, targetOrbitY));
+        lastX = x;
+      };
+      const onEnd = () => { isDragging = false; };
+
+      container.addEventListener('mousedown', e => onStart(e.clientX));
+      window.addEventListener('mousemove', e => onMove(e.clientX));
+      window.addEventListener('mouseup', onEnd);
+
+      container.addEventListener('touchstart', e => { if (e.touches[0]) onStart(e.touches[0].clientX); }, { passive: true });
+      window.addEventListener('touchmove', e => { if (isDragging && e.touches[0]) onMove(e.touches[0].clientX); }, { passive: true });
+      window.addEventListener('touchend', onEnd);
+
+      window.addEventListener('resize', () => {
+        updateCameraForViewport(container);
+      });
+      window.addEventListener('orientationchange', () => {
+      setTimeout(() => updateCameraForViewport(container), 180);
+    });
+  }
+
+  // Respaldo liviano para celulares sin soporte WebGL
+  function initMobile2DFallback(container) {
+    if (!container || container.querySelector('canvas')) return;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'w-full h-full block';
+    container.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    const resize = () => {
+      canvas.width = container.clientWidth || window.innerWidth;
+      canvas.height = container.clientHeight || window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const draw = (now) => {
+      const t = now * 0.002;
+      const cx = canvas.width / 2;
+      const cy = canvas.height * 0.44;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fondo cálido de biblioteca
+      const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(canvas.width, canvas.height) * 0.7);
+      grad.addColorStop(0, '#8c5327');
+      grad.addColorStop(0.6, '#3e2211');
+      grad.addColorStop(1, '#160c07');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Pila de libros base
+      const bw = Math.min(240, canvas.width * 0.56);
+      [0, 1, 2].forEach((i) => {
+        ctx.fillStyle = ['#7c2d12', '#9a3412', '#b45309'][i];
+        ctx.beginPath();
+        ctx.roundRect(cx - bw / 2 + (i - 1) * 8, cy + 78 - i * 18, bw - i * 12, 22, 6);
+        ctx.fill();
+      });
+
+      // Cuerpo y cabeza de Blue con movimiento al hablar
+      const bob = state.isSpeaking ? Math.sin(t * 7) * 8 : Math.sin(t * 1.4) * 3;
+      ctx.fillStyle = '#1d63ff';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 16 + bob, 56, 68, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 24 + bob, 36, 46, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1d63ff';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 54 + bob, 44, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ojos
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx - 17, cy - 58 + bob, 9, 0, Math.PI * 2);
+      ctx.arc(cx + 17, cy - 58 + bob, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx - 16, cy - 58 + bob, 4.5, 0, Math.PI * 2);
+      ctx.arc(cx + 18, cy - 58 + bob, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pico animado
+      const open = state.isSpeaking ? 10 + Math.abs(Math.sin(t * 9)) * 12 : 3;
+      ctx.fillStyle = '#d9a066';
+      ctx.beginPath();
+      ctx.moveTo(cx - 15, cy - 44 + bob);
+      ctx.lineTo(cx + 15, cy - 44 + bob);
+      ctx.lineTo(cx, cy - 22 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#292524';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 24 + bob + open * 0.25, 10, open * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  }
+
+  function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (!renderer || !scene || !camera || !parrotRoot) return;
+
+      const t = performance.now() * 0.001;
+      const celebrating = performance.now() < state.celebratingUntil;
+      const listening = state.isListening || state.isRecordingFallback;
+      const energy = getVoiceEnergy();
+
+      // Rotación suave de cámara/personaje
+      parrotRoot.rotation.y += (targetOrbitY - parrotRoot.rotation.y) * 0.09;
+
+      // Respiración natural o brinco de celebración
+      parrotRoot.position.y = celebrating ? Math.abs(Math.sin(t * 10)) * 0.25 : Math.sin(t * 2.1) * 0.025;
+
+      // Parpadeo realista cada ~3.8s
+      const blink = (t % 3.9) > 3.74 ? 0.1 : 1.0;
+      leftEye.scale.y = blink;
+      rightEye.scale.y = blink;
+
+      // Movimientos expresivos de cabeza y alas
+      if (celebrating) {
+        leftWingGroup.rotation.z = 0.85 + Math.sin(t * 16) * 0.45;
+        rightWingGroup.rotation.z = -0.85 - Math.sin(t * 16) * 0.45;
+        headGroup.rotation.z = Math.sin(t * 9) * 0.14;
+      } else if (state.isSpeaking) {
+        headGroup.rotation.z = Math.sin(t * 4.5) * 0.09;
+        headGroup.rotation.y = Math.sin(t * 2.8) * 0.12;
+        leftWingGroup.rotation.z = 0.34 + energy * 0.48 + Math.sin(t * 7) * 0.08;
+        rightWingGroup.rotation.z = -0.38 - energy * 0.35;
+      } else if (listening) {
+        headGroup.rotation.z += (0.18 - headGroup.rotation.z) * 0.12;
+        headGroup.rotation.y += (0.12 - headGroup.rotation.y) * 0.12;
+        leftWingGroup.rotation.z += (0.28 - leftWingGroup.rotation.z) * 0.1;
+        rightWingGroup.rotation.z += (-0.42 - rightWingGroup.rotation.z) * 0.1;
+      } else {
+        headGroup.rotation.z += (Math.sin(t * 1.2) * 0.05 - headGroup.rotation.z) * 0.08;
+        headGroup.rotation.y += (Math.sin(t * 0.8) * 0.08 - headGroup.rotation.y) * 0.08;
+        leftWingGroup.rotation.z += (0.24 - leftWingGroup.rotation.z) * 0.08;
+        rightWingGroup.rotation.z += (-0.34 - rightWingGroup.rotation.z) * 0.08;
+      }
+
+      // Lip-sync del pico inferior en tiempo real con la voz
+      lowerBeak.rotation.x = Math.PI * 0.42 + energy * 0.55;
+      lowerBeak.position.y = -0.17 - energy * 0.07;
+
+      // Balanceo suave de la cola y penacho
+      tailGroup.rotation.x = Math.sin(t * 2.4) * 0.06;
+      crestGroup.rotation.x = Math.sin(t * 3.5) * 0.08 + energy * 0.12;
+
+      // Polvo dorado flotando suavemente
+      if (dustPoints) {
+        dustPoints.rotation.y = t * 0.03;
+        dustPoints.position.y = Math.sin(t * 0.6) * 0.15;
+      }
+
+      // Estrellas de celebración
+      celebrateStars.visible = celebrating;
+      if (celebrating) celebrateStars.rotation.y += 0.07;
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 8. CONTROLES, SELECTORES E INICIALIZACIÓN
+    // =========================================================================
+    function updateSettingsLabel() {
+      const aNames = { ninos: 'Niños', jovenes: 'Jóvenes', adulto: 'Adulto Mayor' };
+      const lNames = { basico: 'Básico', intermedio: 'Intermedio', avanzado: 'Avanzado' };
+      document.getElementById('current-pill-label').textContent = `${aNames[state.audience]} • ${lNames[state.level]}`;
+    }
+
+    function setAudience(aud) {
+      state.audience = aud;
+      document.documentElement.style.setProperty('--font-scale', aud === 'adulto' ? '1.14' : '1');
+      document.querySelectorAll('.audience-btn').forEach(b => {
+        const active = b.dataset.audience === aud;
+        b.className = `audience-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold ${active ? 'bg-sky-500 text-white shadow' : 'text-white/75'}`;
+      });
+      updateSettingsLabel();
+      if (state.chatHistory.length <= 1) resetGreeting(false);
+      showToast(
+        aud === 'adulto' ? 'Modo Adulto Mayor: letra más grande y voz pausada 🌟' :
+        aud === 'ninos' ? '¡Modo Niños activado! 🧒✨' : 'Modo Jóvenes activado 🎧',
+        'emerald'
+      );
+    }
+
+    function setLevel(lvl) {
+      state.level = lvl;
+      state.phraseIndex = 0;
+      document.querySelectorAll('.level-btn').forEach(b => {
+        const active = b.dataset.level === lvl;
+        b.className = `level-btn btn-press py-2 px-1.5 rounded-xl text-xs font-extrabold ${active ? 'bg-emerald-500 text-white shadow' : 'text-white/75'}`;
+      });
+      updateSettingsLabel();
+      renderPronCard();
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      stopMic();
+      stopAllAudio();
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        const active = b.dataset.mode === mode;
+        b.className = `mode-btn btn-press py-2 px-2 rounded-xl text-xs font-extrabold ${active ? 'bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow' : 'text-white/75'}`;
+      });
+
+      const pronPanel = document.getElementById('pron-panel');
+      const chatDrawer = document.getElementById('chat-drawer');
+      if (mode === 'pron') {
+        pronPanel.classList.remove('hidden');
+        chatDrawer.classList.add('hidden');
+        renderPronCard();
+      } else {
+        pronPanel.classList.add('hidden');
+      }
+      updateStatusUI();
+    }
+
+    // Listeners
+    document.querySelectorAll('.audience-btn').forEach(b => b.addEventListener('click', () => setAudience(b.dataset.audience)));
+    document.querySelectorAll('.level-btn').forEach(b => b.addEventListener('click', () => setLevel(b.dataset.level)));
+    document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+    document.getElementById('btn-toggle-settings').addEventListener('click', () => {
+      document.getElementById('settings-drawer').classList.toggle('hidden');
+    });
+
+    document.getElementById('btn-toggle-chat').addEventListener('click', () => {
+      if (state.mode === 'pron') setMode('chat');
+      document.getElementById('chat-drawer').classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-chat').addEventListener('click', () => {
+      document.getElementById('chat-drawer').classList.add('hidden');
+    });
+
+    document.getElementById('btn-quick-pron').addEventListener('click', () => {
+      setMode(state.mode === 'pron' ? 'chat' : 'pron');
+    });
+
+    document.getElementById('btn-main-mic').addEventListener('click', toggleMainMic);
+
+    document.getElementById('btn-greet').addEventListener('click', () => {
+      unlockAudio();
+      const first = state.chatHistory[0]?.text;
+      if (first) { setSubtitle(first); speakWithBlue(first); }
+      else resetGreeting(true);
+    });
+
+    document.getElementById('btn-handsfree').addEventListener('click', () => {
+      state.handsFree = !state.handsFree;
+      const btn = document.getElementById('btn-handsfree');
+      btn.className = state.handsFree
+        ? 'btn-press px-3 h-11 sm:h-12 rounded-2xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 flex items-center gap-1.5 text-xs font-extrabold'
+        : 'btn-press px-3 h-11 sm:h-12 rounded-2xl bg-white/10 border border-white/20 text-white/60 flex items-center gap-1.5 text-xs font-extrabold';
+      showToast(state.handsFree ? 'Conversación fluida continua activada.' : 'Conversación continua pausada.', 'info');
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      state.muted = !state.muted;
+      if (state.muted) stopAllAudio();
+      document.getElementById('icon-mute').className = state.muted ? 'fa-solid fa-volume-xmark text-rose-400' : 'fa-solid fa-volume-high text-sky-300';
+    });
+
+    document.getElementById('btn-replay-sub').addEventListener('click', () => {
+      unlockAudio();
+      if (state.currentSubtitle) speakWithBlue(state.currentSubtitle);
+    });
+
+    document.getElementById('btn-slow-sub').addEventListener('click', () => {
+      unlockAudio();
+      if (state.currentSubtitle) speakWithBlue(state.currentSubtitle, { slow: true });
+    });
+
+    document.querySelectorAll('.topic-chip').forEach(b => {
+      b.addEventListener('click', () => {
+        unlockAudio();
+        handleUserTurn(b.dataset.topic, false);
+      });
+    });
+
+    document.getElementById('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      unlockAudio();
+      const inp = document.getElementById('chat-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.value = '';
+      handleUserTurn(val, false);
+    });
+
+    document.getElementById('btn-reset-chat').addEventListener('click', () => {
+      stopMic();
+      stopAllAudio();
+      resetGreeting(false);
+      showToast('Charla reiniciada.', 'info');
+    });
+
+    // Pronunciación
+    document.getElementById('btn-next-phrase').addEventListener('click', () => {
+      state.phraseIndex++;
+      renderPronCard();
+    });
+    document.getElementById('btn-pron-play').addEventListener('click', () => {
+      const item = PHRASES_BY_LEVEL[state.level][state.phraseIndex % PHRASES_BY_LEVEL[state.level].length];
+      speakWithBlue(item.en, { forceEnglish: true });
+    });
+    document.getElementById('btn-pron-slow').addEventListener('click', () => {
+      const item = PHRASES_BY_LEVEL[state.level][state.phraseIndex % PHRASES_BY_LEVEL[state.level].length];
+      speakWithBlue(item.en, { forceEnglish: true, slow: true });
+    });
+
+    // Modal API Key
+    const apiModal = document.getElementById('apikey-modal');
+    const apiInput = document.getElementById('apikey-input');
+    document.getElementById('btn-open-apikey').addEventListener('click', () => {
+      apiInput.value = getApiKey();
+      apiModal.classList.remove('hidden');
+      apiModal.classList.add('flex');
+    });
+    document.getElementById('btn-close-apikey').addEventListener('click', () => {
+      apiModal.classList.add('hidden');
+      apiModal.classList.remove('flex');
+    });
+    document.getElementById('btn-save-apikey').addEventListener('click', () => {
+      try { localStorage.setItem('blue_gemini_api_key', apiInput.value.trim()); } catch (e) {}
+      apiModal.classList.add('hidden');
+      apiModal.classList.remove('flex');
+      showToast('API Key guardada.', 'emerald');
+    });
+    document.getElementById('btn-clear-apikey').addEventListener('click', () => {
+      try { localStorage.removeItem('blue_gemini_api_key'); } catch (e) {}
+      apiInput.value = '';
+      apiModal.classList.add('hidden');
+      apiModal.classList.remove('flex');
+      showToast('Usando clave automática.', 'info');
+    });
+
+    // Inicio al cargar la ventana
+    window.addEventListener('error', (e) => {
+      showToast('Aviso en móvil: ' + (e.message || 'error de script'), 'amber');
+    });
+
+    window.onload = function () {
+      try {
+        init3DLibraryAndParrot();
+        animate3D();
+      } catch (e) {
+        initMobile2DFallback(document.getElementById('stage-3d'));
+      }
+      if (!document.querySelector('#stage-3d canvas')) {
+        initMobile2DFallback(document.getElementById('stage-3d'));
+      }
+      resetGreeting(false);
+      renderPronCard();
+      updateStatusUI();
+      if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+      // Precarga silenciosa del saludo inicial para respuesta instantánea al tocar 👋
+      setTimeout(() => {
+        if (state.chatHistory[0]?.text) prefetchTTS(state.chatHistory[0].text);
+      }, 400);
+    };
+  </script>
+</body>
+</html>
